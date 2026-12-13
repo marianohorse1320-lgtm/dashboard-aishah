@@ -1,0 +1,229 @@
+"""Cálculos del dashboard: limpieza de datos, rotación por SKU y compras sugeridas."""
+import math
+
+import numpy as np
+import pandas as pd
+
+TZ = "America/Argentina/Buenos_Aires"
+
+COLS_VENTAS = ["Fecha", "Mes", "Orden", "Estado", "SKU", "Producto", "Variante", "Publicación",
+               "Variación", "Cantidad", "Precio unitario", "Subtotal", "Comisión ML", "Comprador", "Pack"]
+COLS_STOCK = ["SKU", "Producto", "Variante", "Publicación", "Variación", "Estado", "Stock", "Precio",
+              "Producto de usuario"]
+COLS_PRODUCTOS = ["SKU", "Descripción", "Costo", "Proveedor", "Múltiplo de compra"]
+COLS_PROVEEDORES = ["Proveedor", "Contacto", "Teléfono", "Notas"]
+
+CONFIG_DEFECTO = {
+    "frecuencia_compra_dias": 15,
+    "demora_entrega_dias": 3,
+    "stock_seguridad_dias": 3,
+    "ventana_analisis_dias": 90,
+}
+
+ESTADOS = ["🔴 Sin stock", "🟠 Urgente", "🟡 Comprar", "🟢 OK", "⚪ Sin ventas", "⚫ Sin publicación"]
+
+
+def pesos(x, decimales=0):
+    """Formato argentino: $ 1.234.567"""
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "—"
+    s = f"{x:,.{decimales}f}"
+    s = s.replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"$ {s}"
+
+
+def _texto(serie):
+    s = serie.astype(str).str.strip()
+    s = s.replace({"nan": "", "None": "", "NaT": ""})
+    return s.str.replace(r"\.0$", "", regex=True)
+
+
+def _numero(serie, defecto=0.0):
+    return pd.to_numeric(serie, errors="coerce").fillna(defecto)
+
+
+def tabla(filas, columnas):
+    df = pd.DataFrame(filas or [])
+    for c in columnas:
+        if c not in df.columns:
+            df[c] = None
+    return df[columnas].copy()
+
+
+def preparar(datos):
+    """Convierte la respuesta de Google Sheets en DataFrames limpios."""
+    ventas = tabla(datos.get("ventas"), COLS_VENTAS)
+    stock = tabla(datos.get("stock"), COLS_STOCK)
+    productos = tabla(datos.get("productos"), COLS_PRODUCTOS)
+    proveedores = tabla(datos.get("proveedores"), COLS_PROVEEDORES)
+
+    for c in ["Mes", "Orden", "Estado", "SKU", "Producto", "Variante", "Publicación", "Variación", "Comprador", "Pack"]:
+        ventas[c] = _texto(ventas[c])
+    for c in ["Cantidad", "Precio unitario", "Subtotal", "Comisión ML"]:
+        ventas[c] = _numero(ventas[c])
+    ventas["Fecha"] = pd.to_datetime(ventas["Fecha"], utc=True, errors="coerce").dt.tz_convert(TZ)
+    ventas = ventas.dropna(subset=["Fecha"])
+
+    for c in ["SKU", "Producto", "Variante", "Publicación", "Variación", "Estado", "Producto de usuario"]:
+        stock[c] = _texto(stock[c])
+    stock["Stock"] = _numero(stock["Stock"])
+    stock["Precio"] = _numero(stock["Precio"])
+
+    # Si una publicación tiene SKU hoy, las ventas viejas de esa publicación se asignan a ese SKU
+    clave_stock = stock["Publicación"] + "|" + stock["Variación"]
+    mapa = dict(zip(clave_stock, stock["SKU"]))
+    clave_ventas = ventas["Publicación"] + "|" + ventas["Variación"]
+    ventas["SKU"] = clave_ventas.map(mapa).fillna(ventas["SKU"])
+
+    productos["SKU"] = _texto(productos["SKU"])
+    productos["Descripción"] = _texto(productos["Descripción"])
+    productos["Proveedor"] = _texto(productos["Proveedor"])
+    productos["Costo"] = pd.to_numeric(productos["Costo"], errors="coerce")
+    productos["Múltiplo de compra"] = _numero(productos["Múltiplo de compra"], 1).clip(lower=1).astype(int)
+    productos = productos[productos["SKU"] != ""].drop_duplicates("SKU", keep="first")
+
+    for c in COLS_PROVEEDORES:
+        proveedores[c] = _texto(proveedores[c])
+    proveedores = proveedores[proveedores["Proveedor"] != ""]
+
+    cfg = dict(CONFIG_DEFECTO)
+    for k, v in (datos.get("config") or {}).items():
+        try:
+            cfg[k] = int(float(v))
+        except (TypeError, ValueError):
+            pass
+    return ventas, stock, productos, proveedores, cfg
+
+
+def stock_por_sku(stock):
+    if stock.empty:
+        return pd.DataFrame(columns=["Stock", "Precio publicado", "Producto ML", "Publicaciones"])
+    s = stock.copy()
+    # Publicaciones que comparten stock (mismo "producto de usuario") se cuentan una sola vez
+    s["_unico"] = np.where(s["Producto de usuario"] != "", s["Producto de usuario"],
+                           s["Publicación"] + "|" + s["Variación"])
+    s = s.drop_duplicates(["SKU", "_unico"])
+    s["Producto ML"] = s["Producto"] + np.where(s["Variante"] != "", " — " + s["Variante"], "")
+    return s.groupby("SKU").agg(**{
+        "Stock": ("Stock", "sum"),
+        "Precio publicado": ("Precio", "max"),
+        "Producto ML": ("Producto ML", "first"),
+        "Publicaciones": ("Publicación", "nunique"),
+    })
+
+
+def calcular_rotacion(ventas, stock, productos, cfg, hoy=None):
+    """Una fila por SKU con rotación, días de stock, estado y compra sugerida."""
+    hoy = hoy or pd.Timestamp.now(tz=TZ)
+    ventana = max(int(cfg["ventana_analisis_dias"]), 7)
+    frecuencia = int(cfg["frecuencia_compra_dias"])
+    demora = int(cfg["demora_entrega_dias"])
+    seguridad = int(cfg["stock_seguridad_dias"])
+    cobertura = frecuencia + demora + seguridad
+
+    pagadas = ventas[ventas["Estado"] == "Pagada"]
+    recientes = pagadas[pagadas["Fecha"] >= hoy - pd.Timedelta(days=ventana)]
+
+    vend = recientes.groupby("SKU").agg(**{
+        "Vendidas": ("Cantidad", "sum"),
+        "Facturación": ("Subtotal", "sum"),
+        "Comisión": ("Comisión ML", "sum"),
+    })
+    nombre_venta = (recientes.assign(_n=recientes["Producto"] + np.where(recientes["Variante"] != "", " — " + recientes["Variante"], ""))
+                    .groupby("SKU")["_n"].first())
+    primera_venta = pagadas.groupby("SKU")["Fecha"].min()
+    stk = stock_por_sku(stock)
+
+    skus = sorted(set(stk.index) | set(vend.index))
+    df = pd.DataFrame(index=pd.Index(skus, name="SKU"))
+    df = df.join(stk).join(vend)
+    df["Producto ML"] = df["Producto ML"].fillna(nombre_venta)
+    df = df.join(productos.set_index("SKU")[["Descripción", "Costo", "Proveedor", "Múltiplo de compra"]])
+
+    df["Producto"] = df["Descripción"].where(df["Descripción"].fillna("") != "", df["Producto ML"]).fillna("")
+    df["Proveedor"] = df["Proveedor"].fillna("")
+    df["Múltiplo de compra"] = df["Múltiplo de compra"].fillna(1).astype(int)
+    df["Stock"] = df["Stock"].fillna(0)
+    for c in ["Vendidas", "Facturación", "Comisión"]:
+        df[c] = df[c].fillna(0)
+
+    # Días que se usan para el promedio: la ventana, o menos si el producto es nuevo
+    dias_desde_primera = (hoy - primera_venta.reindex(df.index)).dt.days + 1
+    df["Días analizados"] = dias_desde_primera.clip(lower=7, upper=ventana).fillna(ventana).astype(int)
+    df["Venta diaria"] = df["Vendidas"] / df["Días analizados"]
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        df["Días de stock"] = np.where(df["Venta diaria"] > 0, df["Stock"] / df["Venta diaria"], np.inf)
+
+    necesidad = df["Venta diaria"] * cobertura - df["Stock"]
+    sugerido = np.ceil(necesidad.clip(lower=0) - 1e-9).clip(lower=0)
+    mult = df["Múltiplo de compra"].clip(lower=1)
+    df["Sugerido"] = (np.ceil(sugerido / mult) * mult).astype(int)
+    # Productos que se vendieron pero ya no tienen publicación activa ni pausada: no se sugieren
+    publicado = df.index.isin(stk.index) if len(stk) else np.ones(len(df), dtype=bool)
+    df.loc[~publicado, "Sugerido"] = 0
+    df["Inversión"] = df["Sugerido"] * df["Costo"]
+
+    df["_publicado"] = publicado
+
+    def estado(r):
+        if not r["_publicado"]:
+            return "⚫ Sin publicación"
+        if r["Venta diaria"] <= 0:
+            return "⚪ Sin ventas"
+        if r["Stock"] <= 0:
+            return "🔴 Sin stock"
+        if r["Días de stock"] < demora + seguridad:
+            return "🟠 Urgente"
+        if r["Sugerido"] > 0:
+            return "🟡 Comprar"
+        return "🟢 OK"
+    df["Estado"] = df.apply(estado, axis=1) if len(df) else []
+
+    # Clasificación ABC por unidades vendidas
+    orden = df["Vendidas"].sort_values(ascending=False)
+    total = orden.sum()
+    acumulado = orden.cumsum() / total if total else orden * 0
+    clase = pd.Series("Sin ventas", index=orden.index)
+    clase[(orden > 0)] = "Baja"
+    clase[(orden > 0) & (acumulado.shift(fill_value=0) < 0.95)] = "Media"
+    clase[(orden > 0) & (acumulado.shift(fill_value=0) < 0.80)] = "Alta"
+    df["Rotación"] = clase.reindex(df.index)
+
+    # Rentabilidad por unidad (con lo vendido en la ventana)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        df["Precio prom. venta"] = np.where(df["Vendidas"] > 0, df["Facturación"] / df["Vendidas"], df["Precio publicado"])
+        com_unit = np.where(df["Vendidas"] > 0, df["Comisión"] / df["Vendidas"], np.nan)
+    df["Ganancia unitaria"] = df["Precio prom. venta"] - np.nan_to_num(com_unit) - df["Costo"]
+    df["Margen %"] = df["Ganancia unitaria"] / df["Precio prom. venta"]
+
+    df["_orden"] = df["Estado"].map({e: i for i, e in enumerate(ESTADOS)})
+    df = df.sort_values(["_orden", "Venta diaria"], ascending=[True, False]).drop(columns=["_orden", "_publicado"])
+    return df.reset_index()
+
+
+def ventas_mensuales(ventas, productos):
+    pag = ventas[ventas["Estado"] == "Pagada"].copy()
+    if pag.empty:
+        return pd.DataFrame(columns=["Mes", "Órdenes", "Unidades", "Facturación", "Comisión ML", "Costo", "Ganancia"])
+    costo = productos.set_index("SKU")["Costo"]
+    pag["Costo"] = pag["Cantidad"] * pag["SKU"].map(costo)
+    # La ganancia se calcula solo con las ventas de productos que tienen costo cargado
+    pag["Ganancia"] = pag["Subtotal"] - pag["Comisión ML"] - pag["Costo"]
+    g = pag.groupby("Mes").agg(**{
+        "Órdenes": ("Orden", "nunique"),
+        "Unidades": ("Cantidad", "sum"),
+        "Facturación": ("Subtotal", "sum"),
+        "Comisión ML": ("Comisión ML", "sum"),
+        "Costo": ("Costo", lambda s: s.sum(min_count=1)),
+        "Ganancia": ("Ganancia", lambda s: s.sum(min_count=1)),
+    }).reset_index().sort_values("Mes")
+    return g
+
+
+def ventas_diarias(ventas, dias=60, hoy=None):
+    hoy = (hoy or pd.Timestamp.now(tz=TZ)).normalize()
+    pag = ventas[(ventas["Estado"] == "Pagada") & (ventas["Fecha"] >= hoy - pd.Timedelta(days=dias - 1))]
+    serie = pag.groupby(pag["Fecha"].dt.normalize())["Subtotal"].sum()
+    idx = pd.date_range(hoy - pd.Timedelta(days=dias - 1), hoy, freq="D")
+    return serie.reindex(idx, fill_value=0).rename_axis("Día").reset_index(name="Facturación")
