@@ -365,13 +365,13 @@ function sincronizarStock(userId) {
     }
   });
 
-  // 2) Detalle de a 20 publicaciones
+  // 2) Detalle de cada publicación (el endpoint /items?ids= fue dado de baja por Mercado Libre)
   const filas = [];
-  for (let i = 0; i < ids.length; i += 20) {
-    const lote = api('/items?ids=' + ids.slice(i, i + 20).join(',') + '&include_attributes=all');
-    lote.forEach(x => {
-      if (x.code !== 200 || !x.body) return;
-      const it = x.body;
+  ids.forEach(id => {
+    let it;
+    try { it = api('/items/' + id + '?include_attributes=all'); }
+    catch (e) { Logger.log('No se pudo leer ' + id + ': ' + e.message); return; }
+    {
       const vars = it.variations || [];
       if (vars.length) {
         vars.forEach(v => {
@@ -393,8 +393,8 @@ function sincronizarStock(userId) {
           'Producto de usuario': it.user_product_id || ''
         });
       }
-    });
-  }
+    }
+  });
   escribirTabla(HOJAS.stock, filas);
   return filas;
 }
