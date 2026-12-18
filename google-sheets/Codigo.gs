@@ -15,7 +15,7 @@ const HORA_ACTUALIZACION = 7;
 
 const HOJAS = {
   ventas: { nombre: 'Ventas', cols: ['Fecha', 'Mes', 'Orden', 'Estado', 'SKU', 'Producto', 'Variante', 'Publicación', 'Variación', 'Cantidad', 'Precio unitario', 'Subtotal', 'Comisión ML', 'Comprador', 'Pack'], texto: ['Mes', 'Orden', 'SKU', 'Publicación', 'Variación', 'Pack'] },
-  stock: { nombre: 'Stock', cols: ['SKU', 'Producto', 'Variante', 'Publicación', 'Variación', 'Estado', 'Stock', 'Precio', 'Producto de usuario'], texto: ['SKU', 'Publicación', 'Variación', 'Producto de usuario'] },
+  stock: { nombre: 'Stock', cols: ['SKU', 'Producto', 'Variante', 'Publicación', 'Variación', 'Estado', 'Stock', 'Precio', 'Producto de usuario', 'Foto', 'Link'], texto: ['SKU', 'Publicación', 'Variación', 'Producto de usuario'] },
   productos: { nombre: 'Productos', cols: ['SKU', 'Descripción', 'Costo', 'Proveedor', 'Múltiplo de compra', 'Discontinuado'], texto: ['SKU'] },
   proveedores: { nombre: 'Proveedores', cols: ['Proveedor', 'Contacto', 'Teléfono', 'Notas'], texto: ['Teléfono'] },
   config: { nombre: 'Config', cols: ['Parámetro', 'Valor', 'Descripción'], texto: [] }
@@ -379,6 +379,9 @@ function sincronizarStock(userId) {
     catch (e) { Logger.log('No se pudo leer ' + id + ': ' + e.message); return; }
     {
       const vars = it.variations || [];
+      const pics = it.pictures || [];
+      const fotoDe = pid => { const p = pics.filter(x => x.id === pid)[0]; return p ? (p.secure_url || p.url || '') : ''; };
+      const fotoItem = (pics[0] && (pics[0].secure_url || pics[0].url)) || it.secure_thumbnail || it.thumbnail || '';
       if (vars.length) {
         vars.forEach(v => {
           const sku = v.seller_custom_field || atributo(v.attributes, 'SELLER_SKU') || (it.id + '-' + v.id);
@@ -387,7 +390,9 @@ function sincronizarStock(userId) {
             'Variante': (v.attribute_combinations || []).map(a => a.value_name).join(' / '),
             'Publicación': it.id, 'Variación': String(v.id), 'Estado': traducirEstado(it.status),
             'Stock': Number(v.available_quantity) || 0, 'Precio': Number(v.price || it.price) || 0,
-            'Producto de usuario': v.user_product_id || ''
+            'Producto de usuario': v.user_product_id || '',
+            'Foto': fotoDe((v.picture_ids || [])[0]) || fotoItem,
+            'Link': it.permalink || ''
           });
         });
       } else {
@@ -396,7 +401,9 @@ function sincronizarStock(userId) {
           'SKU': String(sku), 'Producto': it.title, 'Variante': '',
           'Publicación': it.id, 'Variación': '', 'Estado': traducirEstado(it.status),
           'Stock': Number(it.available_quantity) || 0, 'Precio': Number(it.price) || 0,
-          'Producto de usuario': it.user_product_id || ''
+          'Producto de usuario': it.user_product_id || '',
+          'Foto': fotoItem,
+          'Link': it.permalink || ''
         });
       }
     }
