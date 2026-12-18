@@ -1,3 +1,4 @@
+import re
 """Cálculos del dashboard: limpieza de datos, rotación por SKU y compras sugeridas."""
 import math
 
@@ -21,6 +22,13 @@ CONFIG_DEFECTO = {
 }
 
 ESTADOS = ["🔴 Sin stock", "🟠 Urgente", "🟡 Comprar", "🟢 OK", "⚪ Sin ventas", "⛔ Discontinuado", "⚫ Sin publicación"]
+
+
+def foto_grande(url):
+    """Link a la foto en tamaño original de Mercado Libre (se abre en otra pestaña)."""
+    if not isinstance(url, str) or not url.startswith("http"):
+        return None
+    return re.sub(r"-[A-Z]\.(jpg|jpeg|png|webp)$", r"-O.\1", url)
 
 
 def link_ml(publicacion):
@@ -162,6 +170,7 @@ def calcular_rotacion(ventas, stock, productos, cfg, hoy=None):
     df["Link"] = df["Link"].where(df["Link"].fillna("") != "", pub_venta.reindex(df.index).map(link_ml))
     # Link que muestra el SKU como texto (la tabla lo lee con display_text)
     df["SKU ML"] = [f"{l}#sku={s}" if l else "" for l, s in zip(df["Link"].fillna(""), df.index)]
+    df["Ver foto"] = df["Foto"].map(foto_grande)
     df = df.join(productos.set_index("SKU")[["Descripción", "Costo", "Proveedor", "Múltiplo de compra", "Discontinuado"]])
 
     df["Producto"] = df["Descripción"].where(df["Descripción"].fillna("") != "", df["Producto ML"]).fillna("")
