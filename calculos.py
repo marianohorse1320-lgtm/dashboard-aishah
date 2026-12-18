@@ -9,7 +9,7 @@ TZ = "America/Argentina/Buenos_Aires"
 COLS_VENTAS = ["Fecha", "Mes", "Orden", "Estado", "SKU", "Producto", "Variante", "Publicación",
                "Variación", "Cantidad", "Precio unitario", "Subtotal", "Comisión ML", "Comprador", "Pack"]
 COLS_STOCK = ["SKU", "Producto", "Variante", "Publicación", "Variación", "Estado", "Stock", "Precio",
-              "Producto de usuario"]
+              "Producto de usuario", "Foto", "Link"]
 COLS_PRODUCTOS = ["SKU", "Descripción", "Costo", "Proveedor", "Múltiplo de compra", "Discontinuado"]
 COLS_PROVEEDORES = ["Proveedor", "Contacto", "Teléfono", "Notas"]
 
@@ -21,6 +21,14 @@ CONFIG_DEFECTO = {
 }
 
 ESTADOS = ["🔴 Sin stock", "🟠 Urgente", "🟡 Comprar", "🟢 OK", "⚪ Sin ventas", "⛔ Discontinuado", "⚫ Sin publicación"]
+
+
+def link_ml(publicacion):
+    """Link a la publicación de Mercado Libre a partir del ID (ej.: MLA123 → .../MLA-123)."""
+    p = str(publicacion or "").strip()
+    if len(p) > 3 and p[:3].isalpha() and p[3:].isdigit():
+        return f"https://articulo.mercadolibre.com.ar/{p[:3]}-{p[3:]}"
+    return ""
 
 
 def pesos(x, decimales=0):
@@ -64,7 +72,7 @@ def preparar(datos):
     ventas["Fecha"] = pd.to_datetime(ventas["Fecha"], utc=True, errors="coerce").dt.tz_convert(TZ)
     ventas = ventas.dropna(subset=["Fecha"])
 
-    for c in ["SKU", "Producto", "Variante", "Publicación", "Variación", "Estado", "Producto de usuario"]:
+    for c in ["SKU", "Producto", "Variante", "Publicación", "Variación", "Estado", "Producto de usuario", "Foto", "Link"]:
         stock[c] = _texto(stock[c])
     stock["Stock"] = _numero(stock["Stock"])
     stock["Precio"] = _numero(stock["Precio"])
@@ -99,18 +107,21 @@ def preparar(datos):
 
 def stock_por_sku(stock):
     if stock.empty:
-        return pd.DataFrame(columns=["Stock", "Precio publicado", "Producto ML", "Publicaciones"])
+        return pd.DataFrame(columns=["Stock", "Precio publicado", "Producto ML", "Publicaciones", "Foto", "Link"])
     s = stock.copy()
     # Publicaciones que comparten stock (mismo "producto de usuario") se cuentan una sola vez
     s["_unico"] = np.where(s["Producto de usuario"] != "", s["Producto de usuario"],
                            s["Publicación"] + "|" + s["Variación"])
     s = s.drop_duplicates(["SKU", "_unico"])
     s["Producto ML"] = s["Producto"] + s["Variante"].map(lambda x: f" — {x}" if x else "")
+    s["Link"] = [l if l else link_ml(p) for l, p in zip(s["Link"], s["Publicación"])]
     return s.groupby("SKU").agg(**{
         "Stock": ("Stock", "sum"),
         "Precio publicado": ("Precio", "max"),
         "Producto ML": ("Producto ML", "first"),
         "Publicaciones": ("Publicación", "nunique"),
+        "Foto": ("Foto", lambda f: next((x for x in f if x), None)),
+        "Link": ("Link", lambda f: next((x for x in f if x), "")),
     })
 
 
@@ -141,12 +152,16 @@ def calcular_rotacion(ventas, stock, productos, cfg, hoy=None):
         "Facturación": ("Subtotal", "sum"),
         "Comisión": ("Comisión ML", "sum"),
     })
+    pub_venta = pagadas.sort_values("Fecha").groupby("SKU")["Publicación"].last()
     nombre_venta = (recientes.assign(_n=recientes["Producto"] + recientes["Variante"].map(lambda x: f" — {x}" if x else ""))
                     .groupby("SKU")["_n"].first())
     skus = sorted(set(stk.index) | set(vend.index))
     df = pd.DataFrame(index=pd.Index(skus, name="SKU"))
     df = df.join(stk).join(vend)
     df["Producto ML"] = df["Producto ML"].fillna(nombre_venta)
+    df["Link"] = df["Link"].where(df["Link"].fillna("") != "", pub_venta.reindex(df.index).map(link_ml))
+    # Link que muestra el SKU como texto (la tabla lo lee con display_text)
+    df["SKU ML"] = [f"{l}#sku={s}" if l else "" for l, s in zip(df["Link"].fillna(""), df.index)]
     df = df.join(productos.set_index("SKU")[["Descripción", "Costo", "Proveedor", "Múltiplo de compra", "Discontinuado"]])
 
     df["Producto"] = df["Descripción"].where(df["Descripción"].fillna("") != "", df["Producto ML"]).fillna("")

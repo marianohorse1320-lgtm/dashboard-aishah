@@ -1,4 +1,6 @@
 """Datos de demostración (se usan cuando todavía no está conectada la planilla)."""
+import base64
+
 import numpy as np
 import pandas as pd
 
@@ -38,6 +40,20 @@ CATALOGO = [
 ]
 
 
+COLORES = {"Negro": "#2B2B2B", "Beige": "#D8C3A5", "Floreado": "#E58FA8", "Verde": "#2E8B57", "Rojo": "#C0392B",
+           "Azul": "#2F5D9E", "Blanco": "#F2F2F2", "Celeste": "#9CC9E8", "Arena": "#CDB891", "Crudo": "#EFE6D2",
+           "Jean": "#4A6E9A"}
+
+
+def foto_demo(variante):
+    """Silueta de vestido del color de la variante (solo para el modo demostración)."""
+    color = next((c for k, c in COLORES.items() if k in variante), "#B9A27A")
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#F7F3EC'/>"
+           f"<path d='M38 12 L62 12 L58 30 L74 88 L26 88 L42 30 Z' fill='{color}' stroke='#8a7a5a' stroke-width='1.5'/>"
+           f"<path d='M38 12 Q50 22 62 12' fill='none' stroke='#8a7a5a' stroke-width='1.5'/></svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
 def datos_demo(dias=365, semilla=7):
     rng = np.random.default_rng(semilla)
     hoy = pd.Timestamp.now(tz=TZ).normalize()
@@ -47,7 +63,7 @@ def datos_demo(dias=365, semilla=7):
         pub = f"MLA{1400000000 + i * 137}"
         stock.append({"SKU": sku, "Producto": prod, "Variante": var, "Publicación": pub, "Variación": "",
                       "Estado": "Activa" if stk > 0 else "Pausada", "Stock": stk, "Precio": precio,
-                      "Producto de usuario": ""})
+                      "Producto de usuario": "", "Foto": foto_demo(var)})
         productos.append({"SKU": sku, "Descripción": prod + (f" — {var}" if var else ""),
                           "Costo": costo if i % 9 != 8 else "",   # algunos sin costo, como pasa en la realidad
                           "Proveedor": prov if i % 11 != 10 else "", "Múltiplo de compra": mult,

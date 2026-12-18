@@ -278,8 +278,11 @@ with tab_res:
     izq, der = st.columns(2)
     with izq:
         st.subheader(f"Más vendidos ({cfg['ventana_analisis_dias']} días)")
-        top = rot_f[rot_f["Vendidas"] > 0].nlargest(10, "Facturación")[["Producto", "Vendidas", "Facturación"]]
-        st.dataframe(top, hide_index=True, width="stretch", column_config={
+        top = rot_f[rot_f["Vendidas"] > 0].nlargest(10, "Facturación")[["Foto", "Producto", "Vendidas", "Facturación"]]
+        st.dataframe(top, hide_index=True, width="stretch", row_height=48, column_config={
+            "Foto": st.column_config.ImageColumn("Foto", width="small",
+                                                 help="Foto de la publicación en Mercado Libre. Pasá el mouse "
+                                                      "(o tocá) la foto para verla más grande."),
             "Facturación": st.column_config.NumberColumn("Facturación ($)", format="localized"),
             "Vendidas": st.column_config.NumberColumn("Unidades"),
         })
@@ -288,8 +291,11 @@ with tab_res:
         if riesgo.empty:
             st.success("Ningún producto con venta está por quedarse sin stock.")
         else:
-            st.dataframe(filtrar(riesgo)[["Estado", "Producto", "Stock", "Días de stock", "Sugerido"]],
-                         hide_index=True, width="stretch", column_config={
+            st.dataframe(filtrar(riesgo)[["Foto", "Estado", "Producto", "Stock", "Días de stock", "Sugerido"]],
+                         hide_index=True, width="stretch", row_height=48, column_config={
+            "Foto": st.column_config.ImageColumn("Foto", width="small",
+                                                 help="Foto de la publicación en Mercado Libre. Pasá el mouse "
+                                                      "(o tocá) la foto para verla más grande."),
                              "Días de stock": st.column_config.NumberColumn(format="%.0f"),
                              "Sugerido": st.column_config.NumberColumn("Comprar"),
                          })
@@ -313,14 +319,20 @@ with tab_rot:
     vista = rot_f[rot_f["Estado"].isin(estados_sel or ESTADOS)].copy()
     vista["Días de stock"] = vista["Días de stock"].replace(float("inf"), None)
     if simple:
-        cols = ["Estado", "Producto", "Stock", "Venta diaria", "Días de stock", "Sugerido"]
+        cols = ["Foto", "Estado", "Producto", "Stock", "Venta diaria", "Días de stock", "Sugerido", "SKU ML"]
     else:
-        cols = ["Estado", "SKU", "Producto", "Proveedor", "Rotación", "Stock", "Vendidas", "Venta diaria",
+        cols = ["Foto", "Estado", "SKU ML", "Producto", "Proveedor", "Rotación", "Stock", "Vendidas", "Venta diaria",
                 "Días de stock", "Última venta", "Sugerido", "Precio prom. venta", "Costo", "Ganancia unitaria",
                 "Margen %"]
     st.dataframe(
-        vista[cols], hide_index=True, width="stretch", height=560,
+        vista[cols], hide_index=True, width="stretch", height=560, row_height=48,
         column_config={
+            "Foto": st.column_config.ImageColumn("Foto", width="small",
+                                                 help="Foto de la publicación en Mercado Libre. Pasá el mouse "
+                                                      "(o tocá) la foto para verla más grande."),
+            "SKU ML": st.column_config.LinkColumn(
+                "SKU 🔗", display_text=r"#sku=(.*)$",
+                help="Tocá el SKU para abrir la publicación en Mercado Libre."),
             "Vendidas": st.column_config.NumberColumn(f"Vendidas ({cfg['ventana_analisis_dias']} d)"),
             "Venta diaria": st.column_config.NumberColumn(format="%.2f"),
             "Última venta": st.column_config.DateColumn(format="DD/MM/YYYY"),
@@ -382,13 +394,20 @@ with tab_com:
             with st.expander(f"**{prov}** — {pesos(grupo['Inversión'].sum())} · {len(grupo)} productos",
                              expanded=len(comp) < 30):
                 editado = st.data_editor(
-                    grupo[["Estado", "Producto", "Sugerido", "Stock", "Venta diaria", "Días de stock", "Última venta",
-                           "Costo", "SKU"]]
+                    grupo[["Foto", "Estado", "Producto", "Sugerido", "Stock", "Venta diaria", "Días de stock", "Última venta",
+                           "Costo", "SKU ML", "SKU"]]
                     .assign(**{"Días de stock": grupo["Días de stock"].replace(float("inf"), None)}),
-                    key=f"pedido_{prov}", hide_index=True, width="stretch",
-                    disabled=["Estado", "SKU", "Producto", "Stock", "Venta diaria", "Días de stock", "Última venta", "Costo"],
+                    key=f"pedido_{prov}", hide_index=True, width="stretch", row_height=48,
+                    disabled=["Foto", "Estado", "SKU ML", "SKU", "Producto", "Stock", "Venta diaria", "Días de stock", "Última venta", "Costo"],
                     column_config={
+                "Foto": st.column_config.ImageColumn("Foto", width="small",
+                                                     help="Foto de la publicación en Mercado Libre. Pasá el mouse "
+                                                          "(o tocá) la foto para verla más grande."),
                         "Producto": st.column_config.TextColumn(width="medium"),
+                        "SKU ML": st.column_config.LinkColumn(
+                "SKU 🔗", display_text=r"#sku=(.*)$",
+                help="Tocá el SKU para abrir la publicación en Mercado Libre."),
+                        "SKU": None,
                         "Venta diaria": st.column_config.NumberColumn(format="%.2f"),
                         "Días de stock": st.column_config.NumberColumn(format="%.0f"),
                         "Última venta": st.column_config.DateColumn(format="DD/MM/YYYY"),
@@ -426,6 +445,8 @@ with tab_cos:
             base = pd.concat([base, nuevos.assign(Costo=None, Proveedor="", Discontinuado=False,
                                                   **{"Múltiplo de compra": 1})], ignore_index=True)
         base["Discontinuado"] = base["Discontinuado"].fillna(False).astype(bool)
+        base["Foto"] = base["SKU"].map(rot.set_index("SKU")["Foto"]) if "Foto" in rot else None
+        base["SKU ML"] = base["SKU"].map(rot.set_index("SKU")["SKU ML"]).fillna("")
         f1, f2 = st.columns(2)
         solo_faltantes = f1.toggle(
             "Solo los que falta completar",
@@ -439,13 +460,18 @@ with tab_cos:
         if ocultar_disc:
             mostrar = mostrar[~mostrar["Discontinuado"]]
         ed_prod = st.data_editor(
-            mostrar[["SKU", "Descripción", "Costo", "Proveedor", "Múltiplo de compra", "Discontinuado"]],
-            key="ed_prod", hide_index=True, width="stretch", height=520,
-            disabled=["SKU"],
+            mostrar[["Foto", "SKU ML", "Descripción", "Costo", "Proveedor", "Múltiplo de compra", "Discontinuado", "SKU"]],
+            key="ed_prod", hide_index=True, width="stretch", height=520, row_height=48,
+            disabled=["Foto", "SKU ML", "SKU"],
             column_config={
-                "SKU": st.column_config.TextColumn(
+            "Foto": st.column_config.ImageColumn("Foto", width="small",
+                                                 help="Foto de la publicación en Mercado Libre. Pasá el mouse "
+                                                      "(o tocá) la foto para verla más grande."),
+                "SKU ML": st.column_config.LinkColumn(
+                    "SKU 🔗", display_text=r"#sku=(.*)$",
                     help="Código del producto en Mercado Libre (el SKU de la publicación o de la variante de "
-                         "color/talle). No se puede editar: se toma de ML."),
+                         "color/talle). Tocalo para abrir la publicación en Mercado Libre. No se puede editar."),
+                "SKU": None,
                 "Descripción": st.column_config.TextColumn(
                     "Descripción ✏️", width="large",
                     help="Nombre para reconocer el producto en el dashboard, por ejemplo \"Vestido lino negro M\". "
@@ -469,8 +495,8 @@ with tab_cos:
             })
         if st.button("💾 Guardar productos", type="primary",
                      help="Guarda en la planilla todos los cambios de la tabla de productos."):
-            final = base.set_index("SKU")
-            final.update(ed_prod.set_index("SKU"))
+            final = base.drop(columns=["Foto", "SKU ML"]).set_index("SKU")
+            final.update(ed_prod.drop(columns=["Foto", "SKU ML"]).set_index("SKU"))
             final = final.reset_index()
             final["Discontinuado"] = final["Discontinuado"].astype(bool)
             try:
