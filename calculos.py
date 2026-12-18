@@ -10,7 +10,7 @@ COLS_VENTAS = ["Fecha", "Mes", "Orden", "Estado", "SKU", "Producto", "Variante",
                "Variación", "Cantidad", "Precio unitario", "Subtotal", "Comisión ML", "Comprador", "Pack"]
 COLS_STOCK = ["SKU", "Producto", "Variante", "Publicación", "Variación", "Estado", "Stock", "Precio",
               "Producto de usuario"]
-COLS_PRODUCTOS = ["SKU", "Descripción", "Costo", "Proveedor", "Múltiplo de compra"]
+COLS_PRODUCTOS = ["SKU", "Descripción", "Costo", "Proveedor", "Múltiplo de compra", "Discontinuado"]
 COLS_PROVEEDORES = ["Proveedor", "Contacto", "Teléfono", "Notas"]
 
 CONFIG_DEFECTO = {
@@ -20,7 +20,7 @@ CONFIG_DEFECTO = {
     "ventana_analisis_dias": 90,
 }
 
-ESTADOS = ["🔴 Sin stock", "🟠 Urgente", "🟡 Comprar", "🟢 OK", "⚪ Sin ventas", "⚫ Sin publicación"]
+ESTADOS = ["🔴 Sin stock", "🟠 Urgente", "🟡 Comprar", "🟢 OK", "⚪ Sin ventas", "⛔ Discontinuado", "⚫ Sin publicación"]
 
 
 def pesos(x, decimales=0):
@@ -80,6 +80,8 @@ def preparar(datos):
     productos["Proveedor"] = _texto(productos["Proveedor"])
     productos["Costo"] = pd.to_numeric(productos["Costo"], errors="coerce")
     productos["Múltiplo de compra"] = _numero(productos["Múltiplo de compra"], 1).clip(lower=1).astype(int)
+    productos["Discontinuado"] = productos["Discontinuado"].map(
+        lambda x: str(x).strip().lower() in ("true", "verdadero", "1", "si", "sí", "x")).astype(bool)
     productos = productos[productos["SKU"] != ""].drop_duplicates("SKU", keep="first")
 
     for c in COLS_PROVEEDORES:
@@ -145,11 +147,12 @@ def calcular_rotacion(ventas, stock, productos, cfg, hoy=None):
     df = pd.DataFrame(index=pd.Index(skus, name="SKU"))
     df = df.join(stk).join(vend)
     df["Producto ML"] = df["Producto ML"].fillna(nombre_venta)
-    df = df.join(productos.set_index("SKU")[["Descripción", "Costo", "Proveedor", "Múltiplo de compra"]])
+    df = df.join(productos.set_index("SKU")[["Descripción", "Costo", "Proveedor", "Múltiplo de compra", "Discontinuado"]])
 
     df["Producto"] = df["Descripción"].where(df["Descripción"].fillna("") != "", df["Producto ML"]).fillna("")
     df["Proveedor"] = df["Proveedor"].fillna("")
     df["Múltiplo de compra"] = df["Múltiplo de compra"].fillna(1).astype(int)
+    df["Discontinuado"] = df["Discontinuado"].fillna(False).astype(bool)
     df["Stock"] = df["Stock"].fillna(0)
     for c in ["Vendidas", "Facturación", "Comisión"]:
         df[c] = df[c].fillna(0)
@@ -172,11 +175,15 @@ def calcular_rotacion(ventas, stock, productos, cfg, hoy=None):
     # Productos que se vendieron pero ya no tienen publicación activa ni pausada: no se sugieren
     publicado = df.index.isin(stk.index) if len(stk) else np.ones(len(df), dtype=bool)
     df.loc[~publicado, "Sugerido"] = 0
+    # Productos marcados como discontinuados: no se vuelven a comprar
+    df.loc[df["Discontinuado"], "Sugerido"] = 0
     df["Inversión"] = df["Sugerido"] * df["Costo"]
 
     df["_publicado"] = publicado
 
     def estado(r):
+        if r["Discontinuado"]:
+            return "⛔ Discontinuado"
         if not r["_publicado"]:
             return "⚫ Sin publicación"
         if r["Venta diaria"] <= 0:

@@ -5,36 +5,36 @@ import pandas as pd
 TZ = "America/Argentina/Buenos_Aires"
 
 PROVEEDORES = [
-    {"Proveedor": "Distribuidora Norte", "Contacto": "Carlos", "Teléfono": "11 5555-0001", "Notas": "Entrega martes y viernes"},
-    {"Proveedor": "Bodega del Valle", "Contacto": "Laura", "Teléfono": "11 5555-0002", "Notas": "Pedido mínimo 10 cajas"},
-    {"Proveedor": "Cervecería Sur", "Contacto": "Martín", "Teléfono": "11 5555-0003", "Notas": ""},
-    {"Proveedor": "Importadora Andes", "Contacto": "Sofía", "Teléfono": "11 5555-0004", "Notas": "Paga contra entrega"},
+    {"Proveedor": "Taller Flores", "Contacto": "Marta", "Teléfono": "11 5555-0001", "Notas": "Confección propia, entrega en 10 días"},
+    {"Proveedor": "Textil Once", "Contacto": "Diego", "Teléfono": "11 5555-0002", "Notas": "Vende por curva de talles"},
+    {"Proveedor": "Mayorista Avellaneda", "Contacto": "Laura", "Teléfono": "11 5555-0003", "Notas": "Pedido mínimo 12 prendas"},
+    {"Proveedor": "Importadora Moda", "Contacto": "Sofía", "Teléfono": "11 5555-0004", "Notas": "Paga contra entrega"},
 ]
 
 CATALOGO = [
     # sku, producto, variante, proveedor, costo, precio, ventas/día, stock, múltiplo
-    ("FER-750", "Fernet Branca 750 ml", "", "Distribuidora Norte", 9800, 14500, 3.2, 18, 6),
-    ("FER-1L", "Fernet Branca 1 L", "", "Distribuidora Norte", 12500, 18200, 2.1, 4, 6),
-    ("COC-225", "Coca-Cola 2,25 L", "Pack x 6", "Distribuidora Norte", 11000, 16900, 2.8, 30, 1),
-    ("SPR-225", "Sprite 2,25 L", "Pack x 6", "Distribuidora Norte", 10200, 15500, 0.9, 12, 1),
-    ("APE-750", "Aperol 750 ml", "", "Importadora Andes", 7900, 11900, 1.6, 0, 6),
-    ("CAM-750", "Campari 750 ml", "", "Importadora Andes", 8200, 12400, 0.7, 9, 6),
-    ("GIN-BEE", "Gin Beefeater 700 ml", "", "Importadora Andes", 21000, 31500, 0.6, 5, 6),
-    ("GIN-BOM", "Gin Bombay Sapphire 750 ml", "", "Importadora Andes", 27500, 39900, 0.4, 7, 6),
-    ("WHI-JW", "Whisky Johnnie Walker Red 1 L", "", "Importadora Andes", 24000, 35800, 0.5, 2, 6),
-    ("MAL-TRA", "Malbec Trapiche Roble", "Caja x 6", "Bodega del Valle", 26000, 38500, 0.8, 6, 1),
-    ("MAL-LUI", "Luigi Bosca Malbec", "Caja x 6", "Bodega del Valle", 54000, 79900, 0.3, 4, 1),
-    ("CAB-NIE", "Nieto Senetiner Cabernet", "Caja x 6", "Bodega del Valle", 33000, 48900, 0.35, 0, 1),
-    ("ESP-CHA", "Espumante Chandon Brut", "", "Bodega del Valle", 11500, 17200, 1.1, 14, 6),
-    ("ESP-BAR", "Baron B Extra Brut", "", "Bodega del Valle", 19800, 29500, 0.25, 8, 6),
-    ("CER-PAT-L", "Cerveza Patagonia Amber Lager", "Lata 473 ml x 24", "Cervecería Sur", 38000, 54900, 0.9, 3, 1),
-    ("CER-PAT-W", "Cerveza Patagonia Weisse", "Lata 473 ml x 24", "Cervecería Sur", 38000, 54900, 0.45, 6, 1),
-    ("CER-STE", "Cerveza Stella Artois", "Lata 473 ml x 24", "Cervecería Sur", 29500, 42900, 1.4, 10, 1),
-    ("CER-COR", "Cerveza Corona 710 ml", "Pack x 12", "Cervecería Sur", 27000, 39500, 1.2, 1, 1),
-    ("ENE-RED", "Red Bull 250 ml", "Pack x 24", "Distribuidora Norte", 36000, 52900, 0.55, 9, 1),
-    ("AGU-VIL", "Agua Villavicencio 2 L", "Pack x 6", "Distribuidora Norte", 5200, 8900, 0.0, 15, 1),
-    ("VOD-ABS", "Vodka Absolut 750 ml", "", "Importadora Andes", 17500, 26500, 0.3, 11, 6),
-    ("TER-GOL", "Tereré Gold Pomelo 1,5 L", "Pack x 6", "Distribuidora Norte", 7400, 11900, 0.2, 0, 1),
+    ("VES-LIN-NEG-M", "Vestido largo de lino", "Negro / M", "Taller Flores", 18500, 42900, 1.4, 6, 1),
+    ("VES-LIN-NEG-L", "Vestido largo de lino", "Negro / L", "Taller Flores", 18500, 42900, 0.9, 0, 1),
+    ("VES-LIN-BEI-M", "Vestido largo de lino", "Beige / M", "Taller Flores", 18500, 42900, 1.1, 3, 1),
+    ("VES-COR-FLO-S", "Vestido corto floreado", "Floreado / S", "Textil Once", 12800, 29900, 1.6, 12, 3),
+    ("VES-COR-FLO-M", "Vestido corto floreado", "Floreado / M", "Textil Once", 12800, 29900, 2.0, 4, 3),
+    ("VES-COR-FLO-L", "Vestido corto floreado", "Floreado / L", "Textil Once", 12800, 29900, 0.8, 9, 3),
+    ("VES-SAT-VER-U", "Vestido de fiesta satén", "Verde esmeralda / Único", "Importadora Moda", 31000, 69900, 0.45, 2, 1),
+    ("VES-SAT-NEG-U", "Vestido de fiesta satén", "Negro / Único", "Importadora Moda", 31000, 69900, 0.6, 0, 1),
+    ("VES-MID-ROJ-M", "Vestido midi wrap", "Rojo / M", "Taller Flores", 16900, 38900, 0.7, 5, 1),
+    ("VES-MID-AZU-M", "Vestido midi wrap", "Azul / M", "Taller Flores", 16900, 38900, 0.35, 8, 1),
+    ("CAM-OVE-BLA-U", "Camisa oversize de lino", "Blanco / Único", "Mayorista Avellaneda", 9800, 24900, 1.2, 14, 6),
+    ("CAM-OVE-CEL-U", "Camisa oversize de lino", "Celeste / Único", "Mayorista Avellaneda", 9800, 24900, 0.5, 3, 6),
+    ("TOP-BRA-NEG-S", "Top bralette", "Negro / S", "Textil Once", 5200, 13900, 1.8, 20, 3),
+    ("TOP-BRA-NEG-M", "Top bralette", "Negro / M", "Textil Once", 5200, 13900, 1.3, 2, 3),
+    ("POL-PLI-NEG-U", "Pollera plisada", "Negro / Único", "Mayorista Avellaneda", 8900, 21900, 0.9, 7, 6),
+    ("PAN-PAL-BEI-M", "Pantalón palazzo", "Beige / M", "Mayorista Avellaneda", 11200, 27900, 0.6, 0, 6),
+    ("PAN-PAL-NEG-M", "Pantalón palazzo", "Negro / M", "Mayorista Avellaneda", 11200, 27900, 1.0, 11, 6),
+    ("CON-LIN-ARE-M", "Conjunto de lino", "Arena / M", "Importadora Moda", 22500, 52900, 0.4, 4, 1),
+    ("KIM-EST-U", "Kimono estampado", "Único", "Importadora Moda", 10500, 26900, 0.25, 6, 1),
+    ("SAC-TEJ-CRU-U", "Saco tejido", "Crudo / Único", "Textil Once", 14000, 34900, 0.0, 10, 3),
+    ("BOD-MAN-NEG-S", "Body manga larga", "Negro / S", "Textil Once", 6100, 15900, 0.3, 0, 3),
+    ("VES-CAM-JEA-M", "Vestido camisero de jean", "Jean / M", "Mayorista Avellaneda", 15500, 36900, 0.2, 3, 6),
 ]
 
 
@@ -50,15 +50,16 @@ def datos_demo(dias=365, semilla=7):
                       "Producto de usuario": ""})
         productos.append({"SKU": sku, "Descripción": prod + (f" — {var}" if var else ""),
                           "Costo": costo if i % 9 != 8 else "",   # algunos sin costo, como pasa en la realidad
-                          "Proveedor": prov if i % 11 != 10 else "", "Múltiplo de compra": mult})
+                          "Proveedor": prov if i % 11 != 10 else "", "Múltiplo de compra": mult,
+                          "Discontinuado": sku == "BOD-MAN-NEG-S"})
         for d in range(dias):
             fecha = hoy - pd.Timedelta(days=d)
-            estacional = 1.35 if fecha.month in (12, 1, 2) else 1.0
+            estacional = 1.4 if fecha.month in (11, 12, 1) else (0.8 if fecha.month in (6, 7) else 1.0)
             finde = 1.4 if fecha.dayofweek >= 4 else 0.85
             n = rng.poisson(diaria * estacional * finde)
             for _ in range(n):
                 orden += int(rng.integers(1, 50))
-                cant = int(rng.choice([1, 1, 1, 2, 3]))
+                cant = int(rng.choice([1, 1, 1, 1, 2]))
                 hora = fecha + pd.Timedelta(minutes=int(rng.integers(8 * 60, 23 * 60)))
                 p = precio * (0.88 if d > 180 else 1.0)  # precios más bajos hace 6 meses
                 ventas.append({
@@ -66,7 +67,7 @@ def datos_demo(dias=365, semilla=7):
                     "Orden": str(orden), "Estado": "Cancelada" if rng.random() < 0.04 else "Pagada",
                     "SKU": sku, "Producto": prod, "Variante": var, "Publicación": pub, "Variación": "",
                     "Cantidad": cant, "Precio unitario": p, "Subtotal": cant * p,
-                    "Comisión ML": round(cant * p * 0.135, 2), "Comprador": f"COMPRADOR{int(rng.integers(1000, 9999))}",
+                    "Comisión ML": round(cant * p * 0.145, 2), "Comprador": f"COMPRADOR{int(rng.integers(1000, 9999))}",
                     "Pack": "",
                 })
     return {

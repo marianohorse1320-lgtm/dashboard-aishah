@@ -58,7 +58,7 @@ Cuando Mercado Libre apruebe la app:
 | **Compra sugerida** | Venta diaria × cobertura − stock actual, redondeado para arriba al múltiplo de compra |
 | Dinero a disponer | Compra sugerida × costo, sumado por proveedor |
 
-**Estados:** 🔴 sin stock · 🟠 urgente (se agota antes de que llegue la próxima compra) · 🟡 comprar en esta vuelta · 🟢 OK · ⚪ sin ventas en el período · ⚫ ya no tiene publicación activa (no se sugiere comprar).
+**Estados:** 🔴 sin stock · 🟠 urgente (se agota antes de que llegue la próxima compra) · 🟡 comprar en esta vuelta · 🟢 OK · ⚪ sin ventas en el período · ⛔ discontinuado · ⚫ ya no tiene publicación activa (no se sugiere comprar).
 
 **Rotación (ABC):** Alta = los productos que juntos hacen el 80% de las unidades vendidas; Media = el 15% siguiente; Baja = el resto.
 
@@ -66,7 +66,11 @@ Todos los parámetros se cambian desde la pestaña **Configuración**.
 
 ### A tener en cuenta
 - **SKU:** se toma el SKU que Aisha carga en cada publicación o variante de ML. Si una publicación no tiene SKU, se usa el número de publicación. Conviene cargar SKU en todas para ver bien cada modelo.
-- **Costo:** va por unidad, tal como se vende en ML. Si una publicación es "Pack x 6", el costo es el del pack.
+- **Costo:** va por unidad (una prenda, en ese color y talle). Si el proveedor vende por pack o curva de talles, cargá el costo de una prenda y en "Múltiplo" cuántas trae el pack.
+- **Discontinuado:** tildalo en *Costos y proveedores* para los productos que ya no vas a reponer (fin de temporada, modelo que no se fabrica más). No aparecen en Compras sugeridas, pero sus ventas se siguen viendo.
+- **Modo nocturno:** el dashboard sigue el modo claro/oscuro del celular o la compu. También se puede elegir en el menú ⋮ › Settings › Theme.
+- **Celular:** está adaptado para iPhone (las tarjetas van de a dos y en Rotación hay una "Vista simple"). Tip: en Safari, Compartir › "Agregar a inicio" para tenerlo como app.
+- **Ayudas:** cada campo para completar tiene un (?) con la explicación.
 - Si un producto estuvo varios días sin stock, vendió menos de lo que podría y la sugerencia sale baja. En esos casos conviene redondear para arriba.
 - La ganancia es estimada: descuenta la comisión de ML y el costo, pero no los envíos ni los impuestos.
 
