@@ -52,7 +52,7 @@ Cuando Mercado Libre apruebe la app:
 
 | Concepto | Cálculo |
 |---|---|
-| Venta diaria | Unidades pagadas en los últimos 90 días ÷ días analizados (si el producto es nuevo, se cuentan solo los días desde su primera venta) |
+| Venta diaria | Unidades pagadas en los últimos 90 días ÷ días analizados. Si el producto está sin stock, los 90 días se cuentan hacia atrás desde su última venta (los días sin stock no bajan el promedio). Si es nuevo, solo desde su primera venta |
 | Días de stock | Stock en ML ÷ venta diaria |
 | Cobertura | Días hasta la próxima compra + días de demora + días de colchón |
 | **Compra sugerida** | Venta diaria × cobertura − stock actual, redondeado para arriba al múltiplo de compra |

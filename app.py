@@ -242,7 +242,8 @@ with tab_res:
 with tab_rot:
     st.markdown(
         f'<p class="nota">Venta diaria = unidades pagadas en los últimos {cfg["ventana_analisis_dias"]} días ÷ días '
-        'analizados (si el producto es nuevo, se cuentan solo los días desde su primera venta). '
+        'analizados. Si el producto está <b>sin stock</b>, esos días se cuentan hacia atrás desde su <b>última venta</b> '
+        '(los días sin stock no bajan el promedio). Si es nuevo, se cuentan solo desde su primera venta. '
         '<b>Rotación</b>: Alta = los productos que hacen el 80% de las unidades vendidas, Media = el 15% siguiente, '
         'Baja = el resto.</p>', unsafe_allow_html=True)
     estados_sel = st.pills("Estado", ESTADOS, selection_mode="multi", default=ESTADOS)
@@ -250,11 +251,12 @@ with tab_rot:
     vista["Días de stock"] = vista["Días de stock"].replace(float("inf"), None)
     st.dataframe(
         vista[["Estado", "SKU", "Producto", "Proveedor", "Rotación", "Stock", "Vendidas", "Venta diaria",
-               "Días de stock", "Precio prom. venta", "Costo", "Ganancia unitaria", "Margen %"]],
+               "Días de stock", "Última venta", "Precio prom. venta", "Costo", "Ganancia unitaria", "Margen %"]],
         hide_index=True, width="stretch", height=560,
         column_config={
             "Vendidas": st.column_config.NumberColumn(f"Vendidas ({cfg['ventana_analisis_dias']} d)"),
             "Venta diaria": st.column_config.NumberColumn(format="%.2f"),
+            "Última venta": st.column_config.DateColumn(format="DD/MM/YYYY"),
             "Días de stock": st.column_config.ProgressColumn(
                 format="%.0f días", min_value=0,
                 max_value=max(60, int(cfg["frecuencia_compra_dias"]) * 3)),
@@ -309,14 +311,15 @@ with tab_com:
             with st.expander(f"**{prov}** — {pesos(grupo['Inversión'].sum())} · {len(grupo)} productos",
                              expanded=len(comp) < 30):
                 editado = st.data_editor(
-                    grupo[["Estado", "SKU", "Producto", "Stock", "Venta diaria", "Días de stock", "Sugerido", "Costo"]]
+                    grupo[["Estado", "SKU", "Producto", "Stock", "Venta diaria", "Días de stock", "Última venta", "Sugerido", "Costo"]]
                     .assign(**{"Días de stock": grupo["Días de stock"].replace(float("inf"), None)}),
                     key=f"pedido_{prov}", hide_index=True, width="stretch",
-                    disabled=["Estado", "SKU", "Producto", "Stock", "Venta diaria", "Días de stock", "Costo"],
+                    disabled=["Estado", "SKU", "Producto", "Stock", "Venta diaria", "Días de stock", "Última venta", "Costo"],
                     column_config={
                         "Producto": st.column_config.TextColumn(width="large"),
                         "Venta diaria": st.column_config.NumberColumn(format="%.2f"),
                         "Días de stock": st.column_config.NumberColumn(format="%.0f"),
+                        "Última venta": st.column_config.DateColumn(format="DD/MM/YYYY"),
                         "Sugerido": st.column_config.NumberColumn("Comprar", min_value=0, step=1),
                         "Costo": st.column_config.NumberColumn("Costo ($)", format="localized"),
                     })

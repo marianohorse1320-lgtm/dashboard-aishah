@@ -103,7 +103,7 @@ def stock_por_sku(stock):
     s["_unico"] = np.where(s["Producto de usuario"] != "", s["Producto de usuario"],
                            s["Publicación"] + "|" + s["Variación"])
     s = s.drop_duplicates(["SKU", "_unico"])
-    s["Producto ML"] = s["Producto"] + np.where(s["Variante"] != "", " — " + s["Variante"], "")
+    s["Producto ML"] = s["Producto"] + s["Variante"].map(lambda x: f" — {x}" if x else "")
     return s.groupby("SKU").agg(**{
         "Stock": ("Stock", "sum"),
         "Precio publicado": ("Precio", "max"),
@@ -122,18 +122,25 @@ def calcular_rotacion(ventas, stock, productos, cfg, hoy=None):
     cobertura = frecuencia + demora + seguridad
 
     pagadas = ventas[ventas["Estado"] == "Pagada"]
-    recientes = pagadas[pagadas["Fecha"] >= hoy - pd.Timedelta(days=ventana)]
+    stk = stock_por_sku(stock)
+    primera_venta = pagadas.groupby("SKU")["Fecha"].min()
+    ultima_venta = pagadas.groupby("SKU")["Fecha"].max()
+
+    # Fin de la ventana de análisis por SKU: hoy, o la ÚLTIMA VENTA si el producto está sin stock.
+    # Así los días sin stock (en los que no se podía vender) no bajan la venta diaria.
+    stock_sku = stk["Stock"] if len(stk) else pd.Series(dtype=float)
+    sin_stock = ultima_venta.index.to_series().map(lambda s: stock_sku.get(s, 0) <= 0).astype(bool)
+    fin = ultima_venta.where(sin_stock, hoy)
+    p = pagadas.assign(_fin=pagadas["SKU"].map(fin))
+    recientes = p[(p["Fecha"] <= p["_fin"]) & (p["Fecha"] > p["_fin"] - pd.Timedelta(days=ventana))]
 
     vend = recientes.groupby("SKU").agg(**{
         "Vendidas": ("Cantidad", "sum"),
         "Facturación": ("Subtotal", "sum"),
         "Comisión": ("Comisión ML", "sum"),
     })
-    nombre_venta = (recientes.assign(_n=recientes["Producto"] + np.where(recientes["Variante"] != "", " — " + recientes["Variante"], ""))
+    nombre_venta = (recientes.assign(_n=recientes["Producto"] + recientes["Variante"].map(lambda x: f" — {x}" if x else ""))
                     .groupby("SKU")["_n"].first())
-    primera_venta = pagadas.groupby("SKU")["Fecha"].min()
-    stk = stock_por_sku(stock)
-
     skus = sorted(set(stk.index) | set(vend.index))
     df = pd.DataFrame(index=pd.Index(skus, name="SKU"))
     df = df.join(stk).join(vend)
@@ -147,8 +154,11 @@ def calcular_rotacion(ventas, stock, productos, cfg, hoy=None):
     for c in ["Vendidas", "Facturación", "Comisión"]:
         df[c] = df[c].fillna(0)
 
-    # Días que se usan para el promedio: la ventana, o menos si el producto es nuevo
-    dias_desde_primera = (hoy - primera_venta.reindex(df.index)).dt.days + 1
+    # Días que se usan para el promedio: la ventana (que termina hoy, o en la última venta si
+    # está sin stock), o menos si el producto es nuevo
+    fin_sku = fin.reindex(df.index)
+    dias_desde_primera = (fin_sku - primera_venta.reindex(df.index)).dt.days + 1
+    df["Última venta"] = ultima_venta.reindex(df.index).dt.tz_localize(None)
     df["Días analizados"] = dias_desde_primera.clip(lower=7, upper=ventana).fillna(ventana).astype(int)
     df["Venta diaria"] = df["Vendidas"] / df["Días analizados"]
 
