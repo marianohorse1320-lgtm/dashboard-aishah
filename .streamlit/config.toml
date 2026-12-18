@@ -1,9 +1,19 @@
+# Tema claro y nocturno: la app sigue el modo del celular/compu,
+# y también se puede elegir en el menú ⋮ › Settings › Theme.
 [theme]
+font = "sans serif"
+
+[theme.light]
 primaryColor = "#B8892E"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F8F5EE"
 textColor = "#2F2A24"
-font = "sans serif"
+
+[theme.dark]
+primaryColor = "#D4AF5A"
+backgroundColor = "#14120F"
+secondaryBackgroundColor = "#221E18"
+textColor = "#EDE6D8"
 
 [client]
 toolbarMode = "minimal"
