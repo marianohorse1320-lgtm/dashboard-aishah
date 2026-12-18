@@ -16,7 +16,7 @@ const HORA_ACTUALIZACION = 7;
 const HOJAS = {
   ventas: { nombre: 'Ventas', cols: ['Fecha', 'Mes', 'Orden', 'Estado', 'SKU', 'Producto', 'Variante', 'Publicación', 'Variación', 'Cantidad', 'Precio unitario', 'Subtotal', 'Comisión ML', 'Comprador', 'Pack'], texto: ['Mes', 'Orden', 'SKU', 'Publicación', 'Variación', 'Pack'] },
   stock: { nombre: 'Stock', cols: ['SKU', 'Producto', 'Variante', 'Publicación', 'Variación', 'Estado', 'Stock', 'Precio', 'Producto de usuario'], texto: ['SKU', 'Publicación', 'Variación', 'Producto de usuario'] },
-  productos: { nombre: 'Productos', cols: ['SKU', 'Descripción', 'Costo', 'Proveedor', 'Múltiplo de compra'], texto: ['SKU'] },
+  productos: { nombre: 'Productos', cols: ['SKU', 'Descripción', 'Costo', 'Proveedor', 'Múltiplo de compra', 'Discontinuado'], texto: ['SKU'] },
   proveedores: { nombre: 'Proveedores', cols: ['Proveedor', 'Contacto', 'Teléfono', 'Notas'], texto: ['Teléfono'] },
   config: { nombre: 'Config', cols: ['Parámetro', 'Valor', 'Descripción'], texto: [] }
 };
@@ -138,6 +138,12 @@ function hoja(def) {
     h = ss.insertSheet(def.nombre);
     h.getRange(1, 1, 1, def.cols.length).setValues([def.cols]).setFontWeight('bold').setBackground('#FFF159');
     h.setFrozenRows(1);
+  } else {
+    // Si se agregaron columnas nuevas, actualiza los encabezados
+    const enc = h.getRange(1, 1, 1, def.cols.length).getValues()[0];
+    if (enc.join('|') !== def.cols.join('|')) {
+      h.getRange(1, 1, 1, def.cols.length).setValues([def.cols]).setFontWeight('bold').setBackground('#FFF159');
+    }
   }
   return h;
 }
@@ -153,12 +159,12 @@ function leerTabla(def) {
   const h = hoja(def);
   if (h.getLastRow() < 2) return [];
   const valores = h.getRange(1, 1, h.getLastRow(), def.cols.length).getValues();
-  const enc = valores.shift();
+  valores.shift();
   return valores
     .filter(r => r.some(v => v !== '' && v !== null))
     .map(r => {
       const o = {};
-      enc.forEach((c, i) => { o[c] = r[i] instanceof Date ? r[i].toISOString() : r[i]; });
+      def.cols.forEach((c, i) => { o[c] = r[i] instanceof Date ? r[i].toISOString() : r[i]; });
       return o;
     });
 }
@@ -407,7 +413,7 @@ function completarProductos(stock, ventas) {
     sku = String(sku);
     if (!sku || existentes.has(sku)) return;
     existentes.add(sku);
-    productos.push({ 'SKU': sku, 'Descripción': desc, 'Costo': '', 'Proveedor': '', 'Múltiplo de compra': 1 });
+    productos.push({ 'SKU': sku, 'Descripción': desc, 'Costo': '', 'Proveedor': '', 'Múltiplo de compra': 1, 'Discontinuado': false });
   };
   const enStock = new Set(stock.map(s => s['Publicación'] + '|' + s['Variación']));
   stock.forEach(s => agregar(s['SKU'], s['Producto'] + (s['Variante'] ? ' — ' + s['Variante'] : '')));
